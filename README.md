@@ -188,6 +188,8 @@ python -m http.server 8000
 
 [beta.html](./beta.html) 是新版介面的 Beta 預覽，引擎與功能與正式版 [index.html](./index.html) 相同（人機對弈六種棋力、雙人及面對面對弈、9／13／19 路棋盤、KataGo／Kaya 風格 AI 分析、Google 登入與 Firebase 排行榜、新手導覽），差別在於 Beta 版採用重新設計的介面樣式；歡迎頁及遊戲畫面會顯示 BETA 標記以資識別。介面樣式可能隨每週更新調整，正式版不受影響，歡迎透過 Issues 回報意見。
 
+正式版與 Beta 版首頁右上角設有版本切換按鈕（正式版為「試用測試版」、Beta 版為「返回正式版」），點擊即可互相切換並保留語言設定。Beta 版另會記住上次使用的對局設定（模式、電腦等級、棋色、棋盤大小與自動開新局），下次開啟時自動帶入。
+
 ## 自動檢查
 
 GitHub Actions 中的 **Validate game JavaScript** 工作流程會檢查 `index.html` 及 `leela-engine.html` 內嵌 JavaScript 的語法。對這兩個檔案的 push 或 pull request 會觸發檢查。
