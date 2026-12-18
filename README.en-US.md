@@ -188,6 +188,8 @@ Website: https://s230127-lab.github.io/weiqi_online/
 
 [beta.html](./beta.html) is a beta preview of the renewed interface. The engine and features match the production [index.html](./index.html): six computer levels, two-player and face-to-face play, 9×9/13×13/19×19 boards, KataGo/Kaya-style AI analysis, Google sign-in with the Firebase leaderboard, and the first-time guide. The difference is the redesigned interface styling; a BETA badge on the welcome screen and in the game header marks the preview. The styling may change with weekly updates while the production page is unaffected, and feedback is welcome through Issues.
 
+The home page of each version carries a switch button to the other version (Try beta on the production page, Use stable on the beta page), and your language choice is kept when you switch. The beta version also remembers your last game settings (mode, computer level, color, board size and auto-restart) and restores them on your next visit.
+
 ## Automated checks
 
 The GitHub Actions workflow **Validate game JavaScript** checks the syntax of the inline JavaScript in `index.html` and `leela-engine.html`. Pushes and pull requests that change either file trigger the check.
