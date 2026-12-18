@@ -1762,6 +1762,30 @@
     $('menu').style.display = mode === 'face' ? '' : 'none';
   }
 
+  // Remember the last used game settings (beta feature) so a returning player
+  // starts with the same mode, level, colour, board size and auto-restart choice.
+  function saveGameSettings() {
+    try {
+      localStorage.setItem('weiqi-beta-settings', JSON.stringify({
+        mode: $('mode').value,
+        level: $('level').value,
+        color: $('color').value,
+        size: $('size').value,
+        autoRestart: $('autoRestart').checked
+      }));
+    } catch (e) {}
+  }
+  function loadGameSettings() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem('weiqi-beta-settings') || 'null'); } catch (e) { saved = null; }
+    if (!saved || typeof saved !== 'object') return;
+    if (saved.mode === 'bot' || saved.mode === 'two' || saved.mode === 'face') $('mode').value = saved.mode;
+    if (['1', '2', '3', '4', '5', '6'].indexOf(String(saved.level)) >= 0) $('level').value = String(saved.level);
+    if (saved.color === '1' || saved.color === '2') $('color').value = saved.color;
+    if (saved.size === '9' || saved.size === '13' || saved.size === '19') $('size').value = saved.size;
+    if (typeof saved.autoRestart === 'boolean') $('autoRestart').checked = saved.autoRestart;
+  }
+
   function init() {
     if (manualTimerPaused && gameStartedAt && gameEndedAt == null) return;
     document.body.classList.remove('show-game-end');
@@ -1774,6 +1798,7 @@
     token++;
     busy = false;
     readSettings();
+    saveGameSettings();
     gameStartedAt = performance.now();
     gameEndedAt = null;
     gameElapsedBeforeTick = 0;
@@ -3821,6 +3846,7 @@
   }
   try { language = localStorage.getItem('weiqi-language') === 'en' ? 'en' : 'zh'; } catch (e) { language = 'zh'; }
   applyLanguage(language, false);
+  loadGameSettings();
   initFirebase();
   init();
 })();

@@ -124,7 +124,7 @@
       if (size !== 19) throw new Error('This legacy Leela Zero browser build supports 19×19 boards only. Choose a 19×19 board or another AI level.');
       await gtp('boardsize ' + size);
       await gtp('clear_board');
-      await gtp('komi ' + (size === 9 ? '7' : '7.5'));
+      await gtp('komi 7.5');
       var moves = Array.isArray(request.moves) ? request.moves : [];
       for (var i = 0; i < moves.length; i++) {
         var item = moves[i];

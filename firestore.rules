@@ -60,11 +60,17 @@ service cloud.firestore {
       // Each signed-in player can create or improve only their own record.
       allow create: if validLevelPath()
         && isOwner(uid)
-        && validLevelEntry();
+        && validLevelEntry()
+        && request.resource.data.keys().hasOnly([
+          'uid', 'displayName', 'level', 'bestTimeMs', 'boardSize', 'updatedAt'
+        ]);
 
       allow update: if validLevelPath()
         && isOwner(uid)
         && validLevelEntry()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'uid', 'displayName', 'level', 'bestTimeMs', 'boardSize', 'updatedAt'
+        ])
         && request.resource.data.bestTimeMs <= resource.data.bestTimeMs;
 
       allow delete: if false;
@@ -79,7 +85,11 @@ service cloud.firestore {
         && request.resource.data.uid == uid
         && validProfile()
         && validStats()
-        && request.resource.data.games == 1;
+        && request.resource.data.games == 1
+        && request.resource.data.keys().hasOnly([
+          'uid', 'displayName', 'photoURL', 'lastPlayed',
+          'wins', 'losses', 'draws', 'games', 'points'
+        ]);
 
       // Every update must represent exactly one additional game.
       allow update: if isOwner(uid)
