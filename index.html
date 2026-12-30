@@ -661,10 +661,13 @@
   <div class="banner main"><div class="bin"><div class="bt" id="bT1"></div><div class="bs" id="bS1"></div></div></div>
 </div>
 
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js"></script>
+<!-- Third-party scripts are pinned by version and by SHA-384 (SRI) so that a compromised
+     or swapped CDN response cannot execute arbitrary code on this origin. -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" integrity="sha384-ZaR6mWzmJtrRibZ1Vm7SoHFr8OXjyAuGAXalGDKqbxFT18oi/z+oZLIRFkpeNor1" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" integrity="sha384-I1LYojsZ5RM1cOda44Z2h42Qa6YfsQ1XkXxREnhp4ueYBR/4d1pG1K+NZM537Vsj" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" integrity="sha384-Ke0FJhH7LyRqDxZ0wt+/OXV38yfQVu7g9VPEEGjYmB4RVOY/ta04uecRhsMwT7V3" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js" integrity="sha384-Emf5ZVIUiarAdhkgtqK+5/Z5qIvM6QoVrS+qAVtfyZVuD5lIHrac0me485+Antp0" crossorigin="anonymous"></script>
+<script src="weiqi-rules.js"></script>
 <script>
 (() => {
   const EMPTY = 0, B = 1, W = 2;
@@ -714,7 +717,7 @@
       waitPass:"（對手虛手）", turnSuffix:"落子", waitRestart:" · {n} 秒後新局",
       roleYou:"你", roleAI:"電腦 AI", roleLeela:"Leela Zero AI", roleLv:"電腦 Lv ", captures:"提子 ",
       yourTurn:"輪到你了", waiting:"等待對手…", markHint:"點選棋盤標記死子，再按「數子」",
-      deadAnalysis:"分析中…", confirmResign:"確定認輸？", suicide:"不可下：自殺手", superko:"不可下：禁止全局同形",
+      deadAnalysis:"分析中…", confirmResign:"確定認輸？", suicide:"不可下：自殺手", superko:"不可下：禁止全局同形", occupied:"不可下：此處已有棋子",
       resultDraw:"和棋。", youWin:"你贏了！", compWin:"電腦獲勝", blackWin:"黑方獲勝", whiteWin:"白方獲勝",
       resigned:"對手認輸", blackResigned:"黑方勝（白方認輸）。", whiteResigned:"白方勝（黑方認輸）。",
       blackWins:"黑勝", whiteWins:"白勝", scoreHead:"黑 {b} 子 · 白 {w} 子。黑貼 {k} 子（相當 {m} 目）。",
@@ -801,7 +804,7 @@
       waitPass:" (opponent passed)",turnSuffix:" to play",waitRestart:" · New game in {n}s",
       roleYou:"You",roleAI:"KataGo AI",roleLeela:"Leela Zero AI",roleLv:"Computer Lv ",captures:"Captured: ",
       yourTurn:"Your turn",waiting:"Waiting for opponent…",markHint:"Tap groups to mark dead stones, then select Score",
-      deadAnalysis:"Analyzing…",confirmResign:"Confirm resign?",suicide:"Illegal move: suicide",superko:"Illegal move: repeated position",
+      deadAnalysis:"Analyzing…",confirmResign:"Confirm resign?",suicide:"Illegal move: suicide",superko:"Illegal move: repeated position",occupied:"Illegal move: that point is occupied",
       resultDraw:"Draw.",youWin:"You win!",compWin:"Computer wins",blackWin:"Black wins",whiteWin:"White wins",
       resigned:"Opponent resigned",blackResigned:"Black wins (White resigned).",whiteResigned:"White wins (Black resigned).",
       blackWins:"Black wins",whiteWins:"White wins",scoreHead:"Black {b} · White {w}. Handicap: {k} stones ({m} points).",
@@ -1063,60 +1066,20 @@
   }
   setInterval(updateGameTimer, 500);
 
-  const opp = c => (c === B ? W : B);
-  const idx = (x, y) => y * N + x;
+  /* ================= core rules (shared with tests via weiqi-rules.js) ================= */
+  // The pure rules live in weiqi-rules.js (UMD, unit-tested under Node). The thin
+  // wrappers below keep the historical signatures and bind the current board size N.
+  const opp = WeiqiRules.opp;
+  const idx = (x, y) => WeiqiRules.idx(x, y, N);
   const komi = () => (N === 9 ? 7 : 7.5);
   const botColor = () => opp(human);
-  const nbrs = (x, y) => {
-    const r = [];
-    if (x > 0) r.push([x - 1, y]);
-    if (x < N - 1) r.push([x + 1, y]);
-    if (y > 0) r.push([x, y - 1]);
-    if (y < N - 1) r.push([x, y + 1]);
-    return r;
-  };
-
-  /* ================= core rules (UI side) ================= */
-  function group(b, x, y) {
-    const color = b[idx(x, y)];
-    const seen = new Set([idx(x, y)]);
-    const stack = [[x, y]];
-    const libs = new Set();
-    const stones = [];
-    while (stack.length) {
-      const [cx, cy] = stack.pop();
-      stones.push([cx, cy]);
-      for (const [nx, ny] of nbrs(cx, cy)) {
-        const v = b[idx(nx, ny)];
-        if (v === EMPTY) libs.add(idx(nx, ny));
-        else if (v === color && !seen.has(idx(nx, ny))) {
-          seen.add(idx(nx, ny));
-          stack.push([nx, ny]);
-        }
-      }
-    }
-    return { stones, libs: libs.size };
-  }
-
+  const nbrs = (x, y) => WeiqiRules.nbrs(x, y, N);
+  const group = (b, x, y) => WeiqiRules.group(b, x, y, N);
+  const posKey = WeiqiRules.posKey;
   function tryMove(b, x, y, color) {
-    if (b[idx(x, y)] !== EMPTY) return null;
-    const nb = b.slice();
-    nb[idx(x, y)] = color;
-    let captured = 0;
-    for (const [nx, ny] of nbrs(x, y)) {
-      if (nb[idx(nx, ny)] === opp(color)) {
-        const g = group(nb, nx, ny);
-        if (g.libs === 0) {
-          for (const [sx, sy] of g.stones) nb[idx(sx, sy)] = EMPTY;
-          captured += g.stones.length;
-        }
-      }
-    }
-    if (group(nb, x, y).libs === 0) return null;
-    return { board: nb, captured };
+    const r = WeiqiRules.tryMove(b, x, y, color, N);
+    return r && r.board ? r : null;
   }
-
-  const posKey = b => Array.prototype.join.call(b, '');
   const addSeen = k => { seenList.push(k); seenSet.add(k); };
 
   /* ================= fast engine (bot playouts) ================= */
@@ -1635,9 +1598,9 @@
   function play(x, y) {
     if (manualTimerPaused) return;
     clearAIAnalysis();
-    const r = tryMove(board, x, y, turn);
-    if (!r) return flash('不可下:自殺手');
-    if (seenSet.has(posKey(r.board))) return flash('不可下:禁止全局同形');
+    const r = WeiqiRules.tryMove(board, x, y, turn, N);
+    if (!r.board) return flash(say(r.error === 'occupied' ? 'occupied' : 'suicide'));
+    if (seenSet.has(posKey(r.board))) return flash(say('superko'));
     snapshot();
     prevBoard = board;
     const previousBoard = board;
@@ -1674,7 +1637,9 @@
   }
 
   function undo() {
-    if (manualTimerPaused || busy || aiAnalysisBusy || !history.length) return;
+    // No undo after the result was recorded: it would revive a finished game whose
+    // result is already saved, and leave the clock stopped.
+    if (manualTimerPaused || busy || aiAnalysisBusy || !history.length || phase === 'done') return;
     clearAIAnalysis();
     clearRestart();
     stopFx();
@@ -1697,7 +1662,7 @@
   }
 
   function resign(loser) {
-    if (manualTimerPaused || phase === 'done') return;
+    if (manualTimerPaused || phase !== 'play') return;
     clearAIAnalysis();
     token++; busy = false;
     phase = 'done';
@@ -1755,10 +1720,22 @@
   const ORT_VERSION = '1.19.2';
   const ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@' + ORT_VERSION + '/dist/';
   const ORT_URL = ORT_BASE + 'ort.min.js';
+  const ORT_SRI = 'sha384-4uQjzVxVRlLf2zq2sqRNKh3IzetqQzu15fI6xgLQzhXYGJMtTZc/fvdszanED0Zp';
   // The model is stored in this repository. It is requested only when Lv 5 is used.
   // Browser cache avoids fetching it again on later visits when storage is available.
-  const MODEL_URL = new URLSearchParams(location.search).get('model') ||
-    new URL('models/katago.onnx', document.baseURI).href;
+  // `?model=` is a development override only: an arbitrary URL would make the page
+  // download and parse attacker-chosen model data, so only same-origin URLs are used.
+  const MODEL_URL = (function () {
+    const fallback = new URL('models/katago.onnx', document.baseURI).href;
+    const custom = new URLSearchParams(location.search).get('model');
+    if (!custom) return fallback;
+    try {
+      const u = new URL(custom, document.baseURI);
+      if (u.origin === location.origin && /^https?:$/.test(u.protocol)) return u.href;
+    } catch (e) { /* malformed URL: fall through */ }
+    console.warn('Ignoring ?model=: only same-origin model URLs are accepted.');
+    return fallback;
+  })();
   // Global-feature slots that differ between KataGo input versions. Defaults follow the documented
   // layout (KataGo g104 / V4). If your model needs different slots, change them here.
   const KG = { komiScale: 20, passEnds: 12, wave: 13 };
@@ -1771,7 +1748,10 @@
     if (window.ort) return Promise.resolve();
     return new Promise((res, rej) => {
       const sc = document.createElement('script');
-      sc.src = ORT_URL; sc.onload = res; sc.onerror = () => rej(new Error('ort load failed'));
+      sc.src = ORT_URL;
+      sc.integrity = ORT_SRI;
+      sc.crossOrigin = 'anonymous';
+      sc.onload = res; sc.onerror = () => rej(new Error('ort load failed'));
       document.head.appendChild(sc);
     });
   }
@@ -2810,16 +2790,28 @@
   }
   let firebaseInitPromise = null;
   const firebaseSdkLoads = new Map();
+  // SHA-384 hashes (SRI) for the two CDN copies of the Firebase compat SDK.
+  const FIREBASE_SRI_GSTATIC = {
+    'firebase-app-compat': 'sha384-ZaR6mWzmJtrRibZ1Vm7SoHFr8OXjyAuGAXalGDKqbxFT18oi/z+oZLIRFkpeNor1',
+    'firebase-auth-compat': 'sha384-I1LYojsZ5RM1cOda44Z2h42Qa6YfsQ1XkXxREnhp4ueYBR/4d1pG1K+NZM537Vsj',
+    'firebase-firestore-compat': 'sha384-Ke0FJhH7LyRqDxZ0wt+/OXV38yfQVu7g9VPEEGjYmB4RVOY/ta04uecRhsMwT7V3'
+  };
+  const FIREBASE_SRI_CDNJS = {
+    'firebase-app-compat': 'sha384-8+us9zhuJU7PEPqVDx0TobkiIdgLbLX+vWBKrPD4Xmqa3DQT3CBzeFQch3045/Jq',
+    'firebase-auth-compat': 'sha384-32zXF0aLe9UjuQeU669gMvS02p3U+zcslgFdltXvz8FActRlk6j+hLMmXHgdtMdY',
+    'firebase-firestore-compat': 'sha384-31Bpinu0iQKLqHXYQ+YGXmowuS83GK1mBS0tDEUWBBeF2ezkipvA2DUL3hITtDYf'
+  };
 
   function loadFirebaseScript(fileName) {
     if (firebaseSdkLoads.has(fileName)) return firebaseSdkLoads.get(fileName);
     const urls = [
-      'https://www.gstatic.com/firebasejs/10.14.1/' + fileName + '.js',
-      'https://cdnjs.cloudflare.com/ajax/libs/firebase/10.14.1/' + fileName + '.min.js'
+      { url: 'https://www.gstatic.com/firebasejs/10.14.1/' + fileName + '.js', integrity: FIREBASE_SRI_GSTATIC[fileName] },
+      { url: 'https://cdnjs.cloudflare.com/ajax/libs/firebase/10.14.1/' + fileName + '.min.js', integrity: FIREBASE_SRI_CDNJS[fileName] }
     ];
     const task = (async () => {
       let lastError = null;
-      for (const url of urls) {
+      for (const entry of urls) {
+        const url = entry.url;
         try {
           await new Promise((resolve, reject) => {
             const script = document.createElement('script');
@@ -2828,6 +2820,7 @@
               reject(new Error('Timed out loading ' + url));
             }, 15000);
             script.src = url;
+            if (entry.integrity) { script.integrity = entry.integrity; script.crossOrigin = 'anonymous'; }
             script.async = true;
             script.onload = () => { clearTimeout(timer); resolve(); };
             script.onerror = () => {
@@ -3206,8 +3199,7 @@
 
   let flashTimer;
   function flash(t) {
-    const translations = {'不可下:自殺手':say('suicide'),'不可下:禁止全局同形':say('superko')};
-    $('msg').textContent = translations[t] || t;
+    $('msg').textContent = t;
     clearTimeout(flashTimer);
     flashTimer = setTimeout(update, 1400);
   }
@@ -3225,7 +3217,7 @@
     $('sW').classList.toggle('active', phase === 'play' && turn === W);
     const battleLocked = manualTimerPaused || aiAnalysisBusy;
     $('pass').disabled = battleLocked || phase !== 'play';
-    $('undo').disabled = battleLocked || busy;
+    $('undo').disabled = battleLocked || busy || phase === 'done';
     $('resign').disabled = battleLocked || phase !== 'play';
     $('auto').disabled = battleLocked || busy;
     $('score').disabled = battleLocked || busy;
@@ -3287,12 +3279,14 @@
       el.querySelector('.fp-msg').textContent = m;
       const q = a => el.querySelector('[data-act="' + a + '"]');
       q('undo').textContent = say('undo'); q('pass').textContent = say('pass');
-      q('resign').textContent = say('resign'); q('auto').textContent = say('autoMark'); q('score').textContent = say('score');
+      // Keep the armed "confirm resign?" label while the two-tap window is open.
+      q('resign').textContent = q('resign').dataset.arm ? say('confirmResign') : say('resign');
+      q('auto').textContent = say('autoMark'); q('score').textContent = say('score');
       const paused = manualTimerPaused || aiAnalysisBusy;
-      q('undo').disabled = paused || busy || !history.length;
+      q('undo').disabled = paused || busy || !history.length || phase === 'done';
       q('pass').disabled = paused || !(phase === 'play' && turn === c);
       q('pass').style.display = phase === 'play' ? '' : 'none';
-      q('resign').disabled = paused || phase === 'done';
+      q('resign').disabled = paused || phase !== 'play';
       q('auto').disabled = paused || busy;
       q('auto').style.display = q('score').style.display = phase === 'mark' ? '' : 'none';
       q('score').disabled = paused || busy;
