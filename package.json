@@ -5,6 +5,7 @@
   "description": "Browser Go (weiqi) game: static site with a pure, unit-tested rules module.",
   "scripts": {
     "test": "node --test \"tests/*.test.js\"",
-    "check": "node scripts/extract-inline.mjs index.html /tmp/weiqi-inline.js && node --check /tmp/weiqi-inline.js && node scripts/extract-inline.mjs beta.html /tmp/weiqi-beta-inline.js && node --check /tmp/weiqi-beta-inline.js && node scripts/extract-inline.mjs leela-engine.html /tmp/weiqi-leela-inline.js && node --check /tmp/weiqi-leela-inline.js"
+    "check": "node scripts/extract-inline.mjs index.html /tmp/weiqi-inline.js && node --check /tmp/weiqi-inline.js && node scripts/extract-inline.mjs beta.html /tmp/weiqi-beta-inline.js && node --check /tmp/weiqi-beta-inline.js && node scripts/extract-inline.mjs leela-engine.html /tmp/weiqi-leela-inline.js && node --check /tmp/weiqi-leela-inline.js",
+    "test:rules": "npm --prefix tests/rules-emulator install --no-audit --no-fund && npm --prefix tests/rules-emulator test"
   }
 }

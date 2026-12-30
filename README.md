@@ -210,9 +210,10 @@ GitHub Actions 中的 **Validate game JavaScript** 工作流程會：
 
 - 抽出並檢查 `index.html`、`beta.html`、`leela-engine.html` 的內嵌 JavaScript 語法；
 - 以 `node --check` 檢查 `weiqi-rules.js`、`weiqi-library.js`、`weiqi-cloud.js`；
-- 執行 `node --test "tests/*.test.js"`（規則引擎、棋譜純函式、雲端存取層與 Firestore 規則靜態檢查）。
+- 執行 `node --test "tests/*.test.js"`（規則引擎、棋譜純函式、雲端存取層與 Firestore 規則靜態檢查）；
+- 以 Firestore 模擬器實際跑 `firestore.rules` 的 R1–R15 權限測試（`tests/rules-emulator/`）。
 
-本機可用 `npm test` 與 `npm run check` 執行相同檢查。
+本機可用 `npm test`、`npm run check` 與 `npm run test:rules`（需 Java 17+，首次會下載模擬器）執行相同檢查。
 
 另一個 **Apply pending weekly patches** 工作流程會在 `pending-patches/` 有待套用補丁時自動套用、驗證內嵌 JavaScript 語法並推送到 `main`；該工作流程於每週一早上排程執行，亦可在 Actions 頁面手動觸發。
 
