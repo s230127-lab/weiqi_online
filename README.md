@@ -28,6 +28,7 @@
 - **新手導覽：** 提供玩法、棋盤、落子與對局操作說明，可在遊戲中重新開啟。
 - **對局結果頁：** 顯示勝負或數子結果；數子結束時提供黑白雙方得分圖表。
 - **AI 分析：** 提供局面分析、候選著手、主要變化及整盤逐手分析。
+- **我的棋譜：** 登入後可把終局保存到雲端，在首頁查看清單、逐步重播、改名或刪除（僅本人可存取）。
 
 ## 開始遊戲
 
@@ -129,6 +130,15 @@ Google 登入不是開始遊戲的必要條件。未設定 Firebase 時，棋盤
 - 主遊戲的排行榜面板顯示總積分前 10 名；獨立的 [Ranking-of-weiqi_online 儲存庫](https://github.com/s230127-lab/Ranking-of-weiqi_online)亦提供只顯示總排行榜的網站。
 - 玩家需使用 Google 登入，成績才可保存。遊戲只允許登入者寫入自己的紀錄；排行榜資料可公開讀取。
 
+### 我的棋譜（雲端保存）
+
+對局結束後，結果頁會出現「保存棋譜」按鈕（需先以 Google 登入）。保存的棋譜存放在 `users/{uid}/games/{gameId}`，每位玩家只能讀寫自己的文件；首頁的「我的棋譜」可列出最近 20 盤、逐步重播、改名（1–60 字）與二次確認刪除。
+
+- 棋譜以 JSON 儲存（`schemaVersion`、`name`、`size`、`komi`、`moves`、`moveCount`、`result`、`createdAt`、`updatedAt`），不寫入瀏覽器的 `localStorage`。
+- 同一局再次按「保存棋譜」會更新同一份文件，不會新增第二筆。
+- 更新 `firestore.rules` 後，必須重新發佈規則，否則保存與清單會被拒絕。
+- 規則層會檢查欄位白名單、名稱長度、棋盤尺寸、貼目範圍、手數上限 400 與時間戳不可竄改；逐手座標範圍由前端 `weiqi-library.js` 在讀取時驗證（規則語言無法逐項迴圈檢查，列為已知限制）。
+
 ### 為自己的部署設定 Firebase
 
 目前程式已包含 `weiqi-online` 專案的網頁設定。如要使用自己的 Firebase 專案，請依照以下步驟：
@@ -138,7 +148,7 @@ Google 登入不是開始遊戲的必要條件。未設定 Firebase 時，棋盤
 3. 建立 **Cloud Firestore** 資料庫。
 4. 將自己的 Web App 設定值填入 `index.html` 中的 `FIREBASE_CONFIG`。
 5. 在 Firebase Authentication 的 **Authorized domains** 加入實際部署的 GitHub Pages 網域或自訂網域。
-6. 將本專案的 [firestore.rules](./firestore.rules) 發佈到 Firestore Rules。
+6. 將本專案的 [firestore.rules](./firestore.rules) 發佈到 Firestore Rules（已包含排行榜、等級排行榜與 `users/{uid}/games` 的規則）。
 
 網頁端 Firebase 設定不是 Admin SDK 私密金鑰。切勿把服務帳戶私密金鑰或其他伺服器秘密放進前端程式碼。
 
@@ -174,6 +184,10 @@ python -m http.server 8000
 ├── index.html
 ├── beta.html
 ├── leela-engine.html
+├── weiqi-rules.js
+├── weiqi-library.js
+├── weiqi-cloud.js
+├── tests/
 ├── firestore.rules
 ├── LEELA_ZERO_LICENSE.txt
 ├── models/
@@ -192,7 +206,13 @@ python -m http.server 8000
 
 ## 自動檢查
 
-GitHub Actions 中的 **Validate game JavaScript** 工作流程會檢查 `index.html` 及 `leela-engine.html` 內嵌 JavaScript 的語法。對這兩個檔案的 push 或 pull request 會觸發檢查。
+GitHub Actions 中的 **Validate game JavaScript** 工作流程會：
+
+- 抽出並檢查 `index.html`、`beta.html`、`leela-engine.html` 的內嵌 JavaScript 語法；
+- 以 `node --check` 檢查 `weiqi-rules.js`、`weiqi-library.js`、`weiqi-cloud.js`；
+- 執行 `node --test "tests/*.test.js"`（規則引擎、棋譜純函式、雲端存取層與 Firestore 規則靜態檢查）。
+
+本機可用 `npm test` 與 `npm run check` 執行相同檢查。
 
 另一個 **Apply pending weekly patches** 工作流程會在 `pending-patches/` 有待套用補丁時自動套用、驗證內嵌 JavaScript 語法並推送到 `main`；該工作流程於每週一早上排程執行，亦可在 Actions 頁面手動觸發。
 
