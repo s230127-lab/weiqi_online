@@ -2,7 +2,7 @@
 
 /**
  * Unit tests for weiqi-rules.js (the pure Go rules shared by index.html and beta.html).
- * Run with: node --test tests/
+ * Run with: node --test "tests/*.test.js"
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
