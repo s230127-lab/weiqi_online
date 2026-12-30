@@ -28,6 +28,7 @@ This is a single-page browser game of Go. It does not require a self-hosted AI i
 - **First-time guide:** explains the modes, board, moves, and game controls; it can be reopened during play.
 - **Result screen:** shows the winner or scoring result; scored games include a chart comparing Black's and White's points.
 - **AI analysis:** position analysis, candidate moves, principal variations, and move-by-move whole-game analysis.
+- **My games:** signed-in players can save a finished game to the cloud, list recent games, replay them move by move, rename or delete them (owner-only).
 
 ## Getting started
 
@@ -129,6 +130,15 @@ The game uses Firebase Authentication and Cloud Firestore:
 - The in-game leaderboard panel displays the overall top 10 by points. The separate [Ranking-of-weiqi_online repository](https://github.com/s230127-lab/Ranking-of-weiqi_online) also provides a website that displays the overall ranking only.
 - Players must sign in with Google to save results. A signed-in player can write their own records; leaderboard data is publicly readable.
 
+### My games (cloud saves)
+
+After a game ends, the result screen shows **Save game** (Google sign-in required). Saved games live at `users/{uid}/games/{gameId}` and only the owner can read or write them. **My games** on the welcome screen lists the latest 20 games and supports replay, rename (1–60 characters) and delete with confirmation.
+
+- Records are stored as JSON (`schemaVersion`, `name`, `size`, `komi`, `moves`, `moveCount`, `result`, `createdAt`, `updatedAt`) and are never cached in `localStorage`.
+- Pressing **Save game** again updates the same document instead of creating a second one.
+- After changing `firestore.rules`, publish the rules again or saves and listings will be denied.
+- Rules check the field whitelist, name length, board size, komi range, the 400-move cap and immutable timestamps. Per-move coordinate bounds are checked by `weiqi-library.js` when reading, because rules cannot loop over list items (a documented limitation).
+
 ### Configure Firebase for your own deployment
 
 The current code includes web app settings for the `weiqi-online` Firebase project. To use your own project:
@@ -138,7 +148,7 @@ The current code includes web app settings for the `weiqi-online` Firebase proje
 3. Create a **Cloud Firestore** database.
 4. Add your Web App configuration values to `FIREBASE_CONFIG` in `index.html`.
 5. Add your GitHub Pages domain or custom domain under Firebase Authentication's **Authorized domains**.
-6. Publish this repository's [firestore.rules](./firestore.rules) as your Firestore Rules.
+6. Publish this repository's [firestore.rules](./firestore.rules) as your Firestore Rules (it covers the leaderboard, level leaderboard and `users/{uid}/games`).
 
 The Firebase web app configuration is not an Admin SDK private key. Never put a service-account private key or other server secret in front-end code.
 
@@ -174,6 +184,14 @@ Website: https://s230127-lab.github.io/weiqi_online/
 ├── index.html
 ├── beta.html
 ├── leela-engine.html
+├── weiqi-rules.js
+├── weiqi-library.js
+├── weiqi-cloud.js
+├── tests/
+├── weiqi-rules.js
+├── weiqi-library.js
+├── weiqi-cloud.js
+├── tests/
 ├── firestore.rules
 ├── LEELA_ZERO_LICENSE.txt
 ├── models/
@@ -192,7 +210,13 @@ The home page of each version carries a switch button to the other version (Try 
 
 ## Automated checks
 
-The GitHub Actions workflow **Validate game JavaScript** checks the syntax of the inline JavaScript in `index.html` and `leela-engine.html`. Pushes and pull requests that change either file trigger the check.
+The GitHub Actions workflow **Validate game JavaScript**:
+
+- extracts and syntax-checks the inline JavaScript of `index.html`, `beta.html` and `leela-engine.html`;
+- runs `node --check` on `weiqi-rules.js`, `weiqi-library.js` and `weiqi-cloud.js`;
+- runs `node --test "tests/*.test.js"` (rules engine, pure saved-game helpers, cloud access layer and static Firestore rules checks).
+
+Run `npm test` and `npm run check` locally to execute the same checks.
 
 A second workflow, **Apply pending weekly patches**, automatically applies, verifies, and pushes to `main` any patches staged in `pending-patches/`; it runs on a schedule every Monday morning and can also be triggered manually from the Actions tab.
 

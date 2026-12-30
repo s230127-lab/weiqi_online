@@ -418,6 +418,36 @@
     .game-end-actions button { flex:1 1 100%; }
   }
 
+
+  /* My games: save button, library dialog, replay dialog */
+  .library-dialog { width:min(100%, 680px); max-height:min(88vh, 760px); overflow:auto; }
+  .replay-dialog { width:min(100%, 600px); max-height:92vh; overflow:auto; }
+  .library-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .library-head h2 { margin:0; font-size:1.3rem; overflow-wrap:anywhere; }
+  .library-status { color:var(--muted); font-size:.9rem; line-height:1.6; margin:10px 0; min-height:1.2em; }
+  .library-status.error, .end-save-note.error { color:#b3261e; }
+  @media (prefers-color-scheme: dark) { .library-status.error, .end-save-note.error { color:#ffb4ab; } }
+  .library-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+  .library-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--bg); }
+  .library-main { flex:1 1 220px; text-align:left; border:0; background:transparent; padding:4px 2px; min-height:44px; display:flex; flex-direction:column; gap:4px; }
+  .library-main:hover:not(:disabled) { border-color:transparent; text-decoration:underline; }
+  .library-name { font-weight:700; overflow-wrap:anywhere; }
+  .library-meta { color:var(--muted); font-size:.82rem; font-variant-numeric:tabular-nums; }
+  .library-row-actions { display:flex; gap:6px; flex-wrap:wrap; }
+  .library-row-actions button { min-height:36px; padding:6px 10px; font-size:.86rem; }
+  .library-rename { display:flex; gap:6px; flex-wrap:wrap; width:100%; }
+  .library-rename input { flex:1 1 180px; font:inherit; font-size:.92rem; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:7px 9px; min-height:40px; }
+  .library-foot { display:flex; justify-content:flex-end; margin-top:10px; }
+  .end-save-note { color:var(--muted); font-size:.88rem; line-height:1.5; min-height:1.2em; margin:8px 0 0; }
+  #replayCanvas { width:100%; max-width:520px; height:auto; aspect-ratio:1/1; margin:6px auto 10px; display:block; border-radius:8px; background:#d9b36a; }
+  .replay-controls { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-top:10px; }
+  .replay-controls button { padding:8px 6px; font-size:.88rem; }
+  @media (max-width:480px) {
+    .replay-controls { grid-template-columns:repeat(2, 1fr); }
+    .library-row-actions { width:100%; }
+    .library-row-actions button { flex:1 1 0; min-height:40px; }
+  }
+
   /* First-play guide */
   .guide-backdrop[hidden] { display:none !important; }
   .guide-backdrop {
@@ -460,6 +490,7 @@
     <div class="entry-actions" style="margin-top:20px">
       <button id="launchBtn" class="primary">開始遊戲</button>
       <button id="googleSignIn">使用 Google 登入以記錄成績</button>
+      <button id="openLibraryBtn" type="button">我的棋譜</button>
     </div>
     <p id="authStatus" class="account-status" aria-live="polite">登入後即可保存勝負紀錄並登上排行榜。</p>
   </div>
@@ -648,12 +679,45 @@
     <p id="endChartUnavailable" class="end-chart-note" hidden></p>
     <p id="endChartNote" class="end-chart-note"></p>
     <p id="endRestartNote" class="end-restart-note" aria-live="polite"></p>
+    <p id="saveGameStatus" class="end-save-note" aria-live="polite"></p>
     <div class="entry-actions game-end-actions">
+      <button id="saveGameBtn" type="button" hidden>保存棋譜</button>
       <button id="endHomeBtn">回到首頁</button>
       <button id="endNewGameBtn" class="primary">新遊戲</button>
     </div>
   </div>
 </section>
+
+<div id="libraryPanel" class="guide-backdrop" hidden>
+  <section class="guide-dialog library-dialog" role="dialog" aria-modal="true" aria-labelledby="libraryTitle">
+    <div class="library-head">
+      <h2 id="libraryTitle">我的棋譜</h2>
+      <button id="libraryClose" class="guide-close" type="button" aria-label="關閉">×</button>
+    </div>
+    <p id="libraryStatus" class="library-status" aria-live="polite"></p>
+    <ul id="libraryList" class="library-list"></ul>
+    <div class="library-foot">
+      <button id="libraryRetry" type="button" hidden>重試</button>
+    </div>
+  </section>
+</div>
+
+<div id="replayPanel" class="guide-backdrop" hidden>
+  <section class="guide-dialog replay-dialog" role="dialog" aria-modal="true" aria-labelledby="replayTitle">
+    <div class="library-head">
+      <h2 id="replayTitle">棋譜重播</h2>
+      <button id="replayClose" class="guide-close" type="button" aria-label="關閉">×</button>
+    </div>
+    <p id="replayMeta" class="library-status" aria-live="polite"></p>
+    <canvas id="replayCanvas" width="600" height="600" role="img" aria-label="棋譜重播棋盤"></canvas>
+    <div class="replay-controls">
+      <button id="replayFirst" type="button">跳到開頭</button>
+      <button id="replayPrev" type="button">上一步</button>
+      <button id="replayNext" type="button">下一步</button>
+      <button id="replayLast" type="button">跳到結尾</button>
+    </div>
+  </section>
+</div>
 
 <div id="fx" aria-hidden="true">
   <canvas id="fxc"></canvas>
@@ -668,6 +732,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" integrity="sha384-Ke0FJhH7LyRqDxZ0wt+/OXV38yfQVu7g9VPEEGjYmB4RVOY/ta04uecRhsMwT7V3" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js" integrity="sha384-Emf5ZVIUiarAdhkgtqK+5/Z5qIvM6QoVrS+qAVtfyZVuD5lIHrac0me485+Antp0" crossorigin="anonymous"></script>
 <script src="weiqi-rules.js"></script>
+<script src="weiqi-library.js"></script>
+<script src="weiqi-cloud.js"></script>
 <script>
 (() => {
   const EMPTY = 0, B = 1, W = 2;
@@ -731,6 +797,17 @@
       endChartUnavailable:"Chart.js 未能載入，因此目前無法顯示得分圖表。",
       endHome:"回到首頁",endNewGame:"新遊戲",endAutoRestart:"{n} 秒後自動開始新局",
       rankPoints:"{p} 分 · 勝 {w} · 敗 {l} · 和 {d}",
+      myGames:"我的棋譜", libraryTitle:"我的棋譜", libraryLoading:"正在載入棋譜…",
+      libraryEmpty:"還沒有保存的棋譜。完成一局後，在結果頁按「保存棋譜」就會出現在這裡。",
+      libraryLoadFailed:"無法載入棋譜，請檢查網路後重試。", libraryLoginPrompt:"請先使用 Google 登入，才能查看你的棋譜。", retry:"重試",
+      saveGame:"保存棋譜", savingGame:"保存中…", gameSaved:"已保存到我的棋譜。", gameSavedShort:"已保存",
+      saveGameFailed:"保存失敗，請稍後再試。", saveGameOffline:"目前離線，無法保存；對局仍保留，恢復連線後可再試。",
+      saveGameDenied:"沒有權限保存這盤棋，請重新登入。", loginToSaveGame:"請先登入才能保存棋譜。",
+      unnamedGame:"未命名棋譜", sizeLabel:"{n} 路", resultBlackWin:"黑勝", resultWhiteWin:"白勝", resultDrawShort:"和棋",
+      replayTitle:"棋譜重播", replayFirst:"跳到開頭", replayPrev:"上一步", replayNext:"下一步", replayLast:"跳到結尾", replayClose:"關閉",
+      replayMove:"第 {current} / {total} 手", replayCaptures:"黑提 {b} 子 · 白提 {w} 子", replayIllegal:"第 {n} 手為非法手，重播已停止。", replayEmpty:"這盤棋沒有落子紀錄。",
+      rename:"改名", renameSave:"儲存", renameCancel:"取消", delete:"刪除", deleteConfirm:"確認刪除",
+      nameEmpty:"名稱不能為空。", nameTooLong:"名稱最多 60 個字。", renameFailed:"改名失敗，請稍後再試。", deleteFailed:"刪除失敗，請稍後再試。",
       saved:"已保存本局成績。", needLogin:"本局尚未保存。請使用 Google 登入以記錄成績。",
       saveFailed:"成績保存失敗；請檢查 Firebase 設定及 Firestore 規則。",
       aiAnalysisTitle:"AI 分析（Kaya 風格）",
@@ -818,6 +895,17 @@
       endChartUnavailable:"Chart.js could not be loaded, so the score chart is unavailable.",
       endHome:"Back to home",endNewGame:"New game",endAutoRestart:"Starting a new game in {n}s",
       rankPoints:"{p} pts · W {w} · L {l} · D {d}",
+      myGames:"My games", libraryTitle:"My games", libraryLoading:"Loading games…",
+      libraryEmpty:"No saved games yet. Finish a game and press \"Save game\" on the result screen.",
+      libraryLoadFailed:"Could not load your games. Check your connection and try again.", libraryLoginPrompt:"Sign in with Google to see your games.", retry:"Retry",
+      saveGame:"Save game", savingGame:"Saving…", gameSaved:"Saved to My games.", gameSavedShort:"Saved",
+      saveGameFailed:"Could not save this game. Please try again.", saveGameOffline:"You are offline. The game is still here; try again once you are back online.",
+      saveGameDenied:"You do not have permission to save this game. Please sign in again.", loginToSaveGame:"Sign in to save this game.",
+      unnamedGame:"Untitled game", sizeLabel:"{n}×{n}", resultBlackWin:"Black wins", resultWhiteWin:"White wins", resultDrawShort:"Draw",
+      replayTitle:"Game replay", replayFirst:"First move", replayPrev:"Previous", replayNext:"Next", replayLast:"Last move", replayClose:"Close",
+      replayMove:"Move {current} of {total}", replayCaptures:"Black captured {b} · White captured {w}", replayIllegal:"Move {n} is illegal; replay stopped there.", replayEmpty:"This game has no moves.",
+      rename:"Rename", renameSave:"Save", renameCancel:"Cancel", delete:"Delete", deleteConfirm:"Confirm delete",
+      nameEmpty:"Name cannot be empty.", nameTooLong:"Name must be 60 characters or fewer.", renameFailed:"Rename failed. Please try again.", deleteFailed:"Delete failed. Please try again.",
       saved:"Game result saved.",needLogin:"This result is not saved yet. Sign in with Google to record it.",
       saveFailed:"Could not save the result. Check Firebase configuration and Firestore rules.",
       aiAnalysisTitle:"AI Analysis (Kaya-inspired)",
@@ -923,7 +1011,8 @@
       refreshRanks:'refresh',leaderboardTitle:'rankTitle',rulesTitle:'rulesTitle',rulesIntro:'rulesIntro',
       homeBtn:'home',betaSwitchBtn:'tryBeta',gameLeaderboardBtn:'gameLeaderboard',gameLeaderboardTitle:'rankTitle',refreshGameRanks:'refresh',closeGameLeaderboard:'close',
       menu:'menu',new:'newGame',undo:'undo',pass:'pass',resign:'resign',auto:'autoMark',score:'score',
-      endHomeBtn:'endHome',endNewGameBtn:'endNewGame',
+      endHomeBtn:'endHome',endNewGameBtn:'endNewGame',openLibraryBtn:'myGames',libraryTitle:'libraryTitle',
+      libraryClose:'close',replayClose:'replayClose',replayFirst:'replayFirst',replayPrev:'replayPrev',replayNext:'replayNext',replayLast:'replayLast',
       autoRestartLabel:'autoRestart',analyzePositionBtn:'analyzePosition',analyzeFullGameBtn:'analyzeFullGame',
       stopFullGameBtn:'stopAnalysis',clearAnalysisBtn:'clearAnalysis',
       aiAnalysisTitle:'aiAnalysisTitle',aiAnalysisHint:'aiAnalysisHint',aiAnalysisDisclaimer:'analysisDisclaimer',
@@ -980,6 +1069,7 @@
     if (refresh) refreshLeaderboard();
     // Re-render a visible end screen so its title, summary and chart follow the new language.
     if (refresh && document.body.classList.contains('show-game-end') && lastEndData) showGameEnd(lastEndData);
+    if (typeof refreshLibraryUI === 'function') refreshLibraryUI();
   }
 
 
@@ -1576,6 +1666,8 @@
     dead = new Set();
     history = [];
     $('result').classList.remove('show'); resultHTML = ''; lastResultBuilder = null; lastEndData = null;
+    savedGameId = null; savingGame = false; saveStatusKey = ''; saveStatusIsError = false;
+    renderSaveStatus(); refreshSaveButton();
     $('score').style.display = 'none';
     $('auto').style.display = 'none';
     resize();
@@ -2884,6 +2976,7 @@
           currentUser = user || null;
           updateAuthButtons();
           refreshLeaderboard();
+          if (typeof refreshLibraryForAuth === 'function') refreshLibraryForAuth();
           if (currentUser && pendingResults.length) savePendingResults();
         });
         firebaseInitError = null;
@@ -3088,6 +3181,8 @@
     }, reduceMotion() ? 0 : 190);
   }
   function returnHome() {
+    closeReplay();
+    closeLibrary();
     clearRestart();
     stopFx();
     clearStoneAnimations();
@@ -3187,6 +3282,8 @@
     $('endHomeBtn').textContent = say('endHome');
     $('endNewGameBtn').textContent = say('endNewGame');
     $('endRestartNote').textContent = '';
+    refreshSaveButton();
+    renderSaveStatus();
   }
 
   function showResult(html) {
@@ -3511,6 +3608,397 @@
     if (phase === 'mark') toggleDead(p[0], p[1]); else play(p[0], p[1]);
   });
 
+  /* ================= My games: save, library list, replay ================= */
+  let savedGameId = null, savingGame = false;
+  let saveStatusKey = '', saveStatusIsError = false;
+  let libraryRecords = [], libraryLoading = false, libraryError = false, librarySeq = 0;
+  let renameDraftId = null, deleteArmedId = null, deleteArmTimer = 0;
+  let replayState = null;
+
+  function renderSaveStatus() {
+    const el = $('saveGameStatus');
+    if (!el) return;
+    el.textContent = saveStatusKey ? say(saveStatusKey) : '';
+    el.classList.toggle('error', !!saveStatusIsError);
+  }
+  function setSaveStatus(key, isError) {
+    saveStatusKey = key || '';
+    saveStatusIsError = !!isError;
+    renderSaveStatus();
+  }
+  function refreshSaveButton() {
+    const btn = $('saveGameBtn');
+    if (!btn) return;
+    const done = phase === 'done' && !!lastEndData;
+    btn.hidden = !done;
+    btn.disabled = !done || savingGame;
+    btn.textContent = savingGame ? say('savingGame') : (savedGameId ? say('gameSavedShort') : say('saveGame'));
+    btn.setAttribute('aria-label', say('saveGame'));
+  }
+
+  async function saveCurrentGame() {
+    if (savingGame) return;
+    if (!lastEndData || phase !== 'done') return;
+    if (!currentUser) { setSaveStatus('loginToSaveGame', true); return; }
+    if (!firebaseReady() || !firestore) { setSaveStatus('saveGameFailed', true); return; }
+    const result = lastEndData.type === 'score'
+      ? { type: 'score', winner: lastEndData.winner, margin: Number(lastEndData.margin) || 0 }
+      : { type: 'resign', winner: lastEndData.winner, margin: 0 };
+    const built = WeiqiLibrary.buildRecord({
+      name: say('unnamedGame'),
+      size: N,
+      komi: komi(),
+      moves: moveLog.map(m => ({ c: m.c, p: m.p })),
+      result: result
+    });
+    if (!built.ok) { setSaveStatus('saveGameFailed', true); return; }
+    savingGame = true;
+    refreshSaveButton();
+    setSaveStatus('savingGame', false);
+    try {
+      const saved = await WeiqiCloud.saveGame(currentUser.uid, built.value, savedGameId ? { id: savedGameId } : {});
+      savedGameId = saved.id;
+      setSaveStatus('gameSaved', false);
+    } catch (err) {
+      const code = err && err.code ? err.code : 'unknown';
+      if (code === 'unauthenticated') setSaveStatus('loginToSaveGame', true);
+      else if (code === 'permission-denied') setSaveStatus('saveGameDenied', true);
+      else if (code === 'unavailable') setSaveStatus('saveGameOffline', true);
+      else setSaveStatus('saveGameFailed', true);
+    } finally {
+      savingGame = false;
+      refreshSaveButton();
+    }
+  }
+
+  function openLibrary() {
+    $('libraryPanel').hidden = false;
+    loadLibrary();
+    $('libraryClose').focus();
+  }
+  function closeLibrary() {
+    if ($('libraryPanel').hidden) return;
+    $('libraryPanel').hidden = true;
+    renameDraftId = null;
+    disarmDelete();
+  }
+  function disarmDelete() {
+    if (deleteArmTimer) { clearTimeout(deleteArmTimer); deleteArmTimer = 0; }
+    deleteArmedId = null;
+  }
+  async function loadLibrary() {
+    const seq = ++librarySeq;
+    if (!currentUser) {
+      libraryLoading = false; libraryError = false; libraryRecords = [];
+      renderLibrary();
+      return;
+    }
+    libraryLoading = true; libraryError = false;
+    renderLibrary();
+    try {
+      const records = await WeiqiCloud.listGames(currentUser.uid, { limit: 20 });
+      if (seq !== librarySeq) return;
+      libraryRecords = records; libraryLoading = false; libraryError = false;
+    } catch (err) {
+      if (seq !== librarySeq) return;
+      libraryRecords = []; libraryLoading = false; libraryError = true;
+    }
+    renderLibrary();
+  }
+
+  function libraryDateText(record) {
+    let date = record.createdAt;
+    try {
+      if (date && typeof date.toDate === 'function') date = date.toDate();
+      else if (date && typeof date.seconds === 'number') date = new Date(date.seconds * 1000);
+      if (!(date instanceof Date) || isNaN(date.getTime())) return '';
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return y + '-' + m + '-' + d;
+    } catch (e) { return ''; }
+  }
+  function libraryMetaText(record) {
+    const parts = [];
+    const date = libraryDateText(record);
+    if (date) parts.push(date);
+    parts.push(fmtText('sizeLabel', { n: record.size }));
+    const w = record.result && record.result.winner;
+    parts.push(w === 0 ? say('resultDrawShort') : (w === B ? say('resultBlackWin') : say('resultWhiteWin')));
+    return parts.join(' · ');
+  }
+  function libraryRow(record) {
+    const li = document.createElement('li');
+    li.className = 'library-row';
+    li.dataset.id = record.id;
+    const name = record.name && record.name.trim() ? record.name : say('unnamedGame');
+    if (renameDraftId === record.id) {
+      const form = document.createElement('form');
+      form.className = 'library-rename';
+      form.dataset.action = 'rename-form';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = WeiqiLibrary.MAX_NAME;
+      input.value = name;
+      input.setAttribute('aria-label', say('rename'));
+      const save = document.createElement('button');
+      save.type = 'submit'; save.className = 'primary'; save.textContent = say('renameSave');
+      const cancel = document.createElement('button');
+      cancel.type = 'button'; cancel.dataset.action = 'cancel-rename'; cancel.textContent = say('renameCancel');
+      form.append(input, save, cancel);
+      li.appendChild(form);
+      setTimeout(() => { input.focus(); input.select(); }, 0);
+      return li;
+    }
+    const main = document.createElement('button');
+    main.type = 'button'; main.className = 'library-main'; main.dataset.action = 'open';
+    const nameEl = document.createElement('span');
+    nameEl.className = 'library-name'; nameEl.textContent = name;
+    const metaEl = document.createElement('span');
+    metaEl.className = 'library-meta'; metaEl.textContent = libraryMetaText(record);
+    main.append(nameEl, metaEl);
+    const actions = document.createElement('div');
+    actions.className = 'library-row-actions';
+    const rename = document.createElement('button');
+    rename.type = 'button'; rename.dataset.action = 'rename'; rename.textContent = say('rename');
+    const del = document.createElement('button');
+    del.type = 'button'; del.dataset.action = 'delete';
+    del.textContent = deleteArmedId === record.id ? say('deleteConfirm') : say('delete');
+    if (deleteArmedId === record.id) del.classList.add('primary');
+    actions.append(rename, del);
+    li.append(main, actions);
+    return li;
+  }
+  function renderLibrary() {
+    const panel = $('libraryPanel');
+    if (!panel) return;
+    $('libraryTitle').textContent = say('libraryTitle');
+    const status = $('libraryStatus');
+    const list = $('libraryList');
+    const retry = $('libraryRetry');
+    list.replaceChildren();
+    status.classList.remove('error');
+    retry.hidden = true;
+    if (!currentUser) { status.textContent = say('libraryLoginPrompt'); return; }
+    if (libraryLoading) { status.textContent = say('libraryLoading'); return; }
+    if (libraryError) {
+      status.textContent = say('libraryLoadFailed');
+      status.classList.add('error');
+      retry.hidden = false;
+      return;
+    }
+    if (!libraryRecords.length) { status.textContent = say('libraryEmpty'); return; }
+    status.textContent = '';
+    libraryRecords.forEach(record => list.appendChild(libraryRow(record)));
+  }
+  function showLibraryError(key) {
+    const status = $('libraryStatus');
+    status.textContent = say(key);
+    status.classList.add('error');
+  }
+  async function submitRename(id, value) {
+    const checked = WeiqiLibrary.validateName(value);
+    if (!checked.ok) {
+      showLibraryError(checked.error === 'too-long' ? 'nameTooLong' : 'nameEmpty');
+      const input = $('libraryList').querySelector('.library-rename input');
+      if (input) input.focus();
+      return;
+    }
+    try {
+      await WeiqiCloud.renameGame(currentUser.uid, id, checked.value);
+      const record = libraryRecords.find(r => r.id === id);
+      if (record) record.name = checked.value;
+      renameDraftId = null;
+      renderLibrary();
+    } catch (err) {
+      if (err && err.code === 'invalid-argument') {
+        const msg = String(err.message || '');
+        showLibraryError(msg.indexOf('too-long') !== -1 ? 'nameTooLong'
+          : (msg.indexOf('empty') !== -1 ? 'nameEmpty' : 'renameFailed'));
+      } else {
+        showLibraryError('renameFailed');
+      }
+    }
+  }
+  async function deleteLibraryGame(id) {
+    try {
+      await WeiqiCloud.deleteGame(currentUser.uid, id);
+      libraryRecords = libraryRecords.filter(r => r.id !== id);
+      if (renameDraftId === id) renameDraftId = null;
+      renderLibrary();
+    } catch (err) {
+      showLibraryError('deleteFailed');
+    }
+  }
+
+  function openReplay(id) {
+    const record = libraryRecords.find(r => r.id === id);
+    if (!record) return;
+    replayState = { record: record, upTo: 0, result: WeiqiLibrary.replay(record, 0) };
+    $('replayPanel').hidden = false;
+    renderReplay();
+    $('replayClose').focus();
+  }
+  function closeReplay() {
+    if ($('replayPanel').hidden) return;
+    $('replayPanel').hidden = true;
+    replayState = null;
+  }
+  function replayMax() {
+    if (!replayState) return 0;
+    const total = replayState.record.moves.length;
+    const illegalAt = replayState.result && replayState.result.illegalAt;
+    return illegalAt != null ? illegalAt : total;
+  }
+  function jumpReplay(target) {
+    if (!replayState) return;
+    const max = replayMax();
+    const next = Math.max(0, Math.min(max, Math.trunc(target)));
+    if (next === replayState.upTo) return;
+    replayState.upTo = next;
+    replayState.result = WeiqiLibrary.replay(replayState.record, next);
+    renderReplay();
+  }
+  function stepReplay(delta) {
+    if (replayState) jumpReplay(replayState.upTo + delta);
+  }
+  function renderReplay() {
+    if (!replayState) return;
+    const record = replayState.record;
+    const total = record.moves.length;
+    const result = replayState.result;
+    const name = record.name && record.name.trim() ? record.name : say('unnamedGame');
+    $('replayTitle').textContent = say('replayTitle') + ' · ' + name;
+    let meta = total ? fmtText('replayMove', { current: replayState.upTo, total: total }) : say('replayEmpty');
+    if (result && result.ok) {
+      meta += ' · ' + fmtText('replayCaptures', { b: result.captures[1], w: result.captures[2] });
+      if (result.illegalAt != null) meta += ' · ' + fmtText('replayIllegal', { n: result.illegalAt + 1 });
+    }
+    $('replayMeta').textContent = meta;
+    const max = replayMax();
+    $('replayFirst').disabled = replayState.upTo <= 0;
+    $('replayPrev').disabled = replayState.upTo <= 0;
+    $('replayNext').disabled = replayState.upTo >= max;
+    $('replayLast').disabled = replayState.upTo >= max;
+    drawReplay();
+  }
+  function drawReplay() {
+    const canvas = $('replayCanvas');
+    if (!canvas || !replayState) return;
+    const g = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const size = replayState.record.size;
+    const result = replayState.result;
+    const pad = Math.round(W * 0.06);
+    const cell = (W - pad * 2) / (size - 1);
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = '#d9b36a';
+    g.fillRect(0, 0, W, H);
+    g.strokeStyle = 'rgba(40,30,10,.75)';
+    g.lineWidth = size === 19 ? 1 : 1.5;
+    g.beginPath();
+    for (let i = 0; i < size; i++) {
+      const p = pad + i * cell;
+      g.moveTo(pad, p); g.lineTo(W - pad, p);
+      g.moveTo(p, pad); g.lineTo(p, H - pad);
+    }
+    g.stroke();
+    const stars = size === 19
+      ? [[3, 3], [9, 3], [15, 3], [3, 9], [9, 9], [15, 9], [3, 15], [9, 15], [15, 15]]
+      : size === 13 ? [[3, 3], [9, 3], [3, 9], [9, 9], [6, 6]]
+      : [[2, 2], [6, 2], [2, 6], [6, 6], [4, 4]];
+    g.fillStyle = 'rgba(40,30,10,.8)';
+    for (const point of stars) {
+      g.beginPath();
+      g.arc(pad + point[0] * cell, pad + point[1] * cell, size === 19 ? 2.6 : 3, 0, Math.PI * 2);
+      g.fill();
+    }
+    const board = result && result.ok ? result.board : null;
+    if (board) {
+      const r = cell * 0.46;
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const v = board[y * size + x];
+          if (!v) continue;
+          const cx = pad + x * cell, cy = pad + y * cell;
+          const grad = g.createRadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.15, cx, cy, r);
+          if (v === 1) { grad.addColorStop(0, '#5a5a5a'); grad.addColorStop(1, '#0c0c0c'); }
+          else { grad.addColorStop(0, '#ffffff'); grad.addColorStop(1, '#d5d1c4'); }
+          g.fillStyle = grad;
+          g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+          g.lineWidth = 1;
+          g.strokeStyle = v === 1 ? 'rgba(0,0,0,.5)' : 'rgba(120,115,100,.8)';
+          g.stroke();
+        }
+      }
+    }
+    if (replayState.upTo > 0 && board) {
+      const last = replayState.record.moves[replayState.upTo - 1];
+      if (last && last.p >= 0) {
+        const lx = last.p % size, ly = Math.floor(last.p / size);
+        g.fillStyle = board[last.p] === 1 ? '#f5f2e8' : '#1c1c1c';
+        g.beginPath();
+        g.arc(pad + lx * cell, pad + ly * cell, Math.max(2.5, cell * 0.12), 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  }
+  function refreshLibraryUI() {
+    refreshSaveButton();
+    renderSaveStatus();
+    if ($('libraryPanel') && !$('libraryPanel').hidden) renderLibrary();
+    if ($('replayPanel') && !$('replayPanel').hidden) renderReplay();
+  }
+  function refreshLibraryForAuth() {
+    if (saveStatusKey === 'loginToSaveGame' && currentUser) setSaveStatus('', false);
+    if ($('libraryPanel') && !$('libraryPanel').hidden) loadLibrary();
+  }
+
+  $('saveGameBtn').onclick = saveCurrentGame;
+  $('openLibraryBtn').onclick = openLibrary;
+  $('libraryClose').onclick = closeLibrary;
+  $('libraryRetry').onclick = loadLibrary;
+  $('libraryPanel').addEventListener('click', e => { if (e.target === $('libraryPanel')) closeLibrary(); });
+  $('libraryList').addEventListener('click', e => {
+    const btn = e.target.closest ? e.target.closest('button[data-action]') : null;
+    if (!btn) return;
+    const row = btn.closest('.library-row');
+    const id = row && row.dataset.id;
+    if (!id) return;
+    const action = btn.dataset.action;
+    if (action === 'open') { disarmDelete(); openReplay(id); }
+    else if (action === 'rename') { disarmDelete(); renameDraftId = id; renderLibrary(); }
+    else if (action === 'cancel-rename') { renameDraftId = null; renderLibrary(); }
+    else if (action === 'delete') {
+      if (deleteArmedId === id) {
+        disarmDelete();
+        deleteLibraryGame(id);
+      } else {
+        disarmDelete();
+        deleteArmedId = id;
+        renderLibrary();
+        deleteArmTimer = setTimeout(() => {
+          if (deleteArmedId === id) { deleteArmedId = null; deleteArmTimer = 0; renderLibrary(); }
+        }, 4000);
+      }
+    }
+  });
+  $('libraryList').addEventListener('submit', e => {
+    const form = e.target.closest ? e.target.closest('form[data-action="rename-form"]') : null;
+    if (!form) return;
+    e.preventDefault();
+    const row = form.closest('.library-row');
+    const id = row && row.dataset.id;
+    const input = form.querySelector('input');
+    if (id && input) submitRename(id, input.value);
+  });
+  $('replayClose').onclick = closeReplay;
+  $('replayPanel').addEventListener('click', e => { if (e.target === $('replayPanel')) closeReplay(); });
+  $('replayFirst').onclick = () => jumpReplay(0);
+  $('replayPrev').onclick = () => stepReplay(-1);
+  $('replayNext').onclick = () => stepReplay(1);
+  $('replayLast').onclick = () => jumpReplay(replayMax());
+
   $('launchBtn').onclick = () => {
     $('rulesReadButton').setAttribute('aria-pressed','false');
     $('rulesReadButton').classList.remove('primary');
@@ -3555,9 +4043,17 @@
   };
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
-      if (!$('playGuide').hidden) closeGuide();
+      if (!$('replayPanel').hidden) closeReplay();
+      else if (!$('libraryPanel').hidden) closeLibrary();
+      else if (!$('playGuide').hidden) closeGuide();
       else closeGameLeaderboard();
       return;
+    }
+    if (!$('replayPanel').hidden) {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); stepReplay(-1); return; }
+      if (e.key === 'ArrowRight') { e.preventDefault(); stepReplay(1); return; }
+      if (e.key === 'Home') { e.preventDefault(); jumpReplay(0); return; }
+      if (e.key === 'End') { e.preventDefault(); jumpReplay(replayMax()); return; }
     }
     if (e.key === 'Tab' && !$('playGuide').hidden) {
       const focusable = Array.from($('playGuide').querySelectorAll('button:not(:disabled)'));
