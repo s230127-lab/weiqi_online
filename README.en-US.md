@@ -214,9 +214,10 @@ The GitHub Actions workflow **Validate game JavaScript**:
 
 - extracts and syntax-checks the inline JavaScript of `index.html`, `beta.html` and `leela-engine.html`;
 - runs `node --check` on `weiqi-rules.js`, `weiqi-library.js` and `weiqi-cloud.js`;
-- runs `node --test "tests/*.test.js"` (rules engine, pure saved-game helpers, cloud access layer and static Firestore rules checks).
+- runs `node --test "tests/*.test.js"` (rules engine, pure saved-game helpers, cloud access layer and static Firestore rules checks);
+- runs the R1–R15 permission tests of `firestore.rules` against the Firestore emulator (`tests/rules-emulator/`).
 
-Run `npm test` and `npm run check` locally to execute the same checks.
+Run `npm test`, `npm run check` and `npm run test:rules` (needs Java 17+; the emulator jar is downloaded once) locally to execute the same checks.
 
 A second workflow, **Apply pending weekly patches**, automatically applies, verifies, and pushes to `main` any patches staged in `pending-patches/`; it runs on a schedule every Monday morning and can also be triggered manually from the Actions tab.
 
